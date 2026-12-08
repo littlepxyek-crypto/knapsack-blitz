@@ -70,6 +70,32 @@ def solve_mitm(items, cap):
     return ans
 
 
+def solve_sparse(items, cap):
+    """Exact DP over reachable weights only, Pareto-pruned.
+
+    Used when no bounded regime matches: a dense table would need up to
+    cap or total-value entries (cap can be 10**18), while the reachable
+    state set stays as small as the instance allows.
+    """
+    states = {0: 0}
+    for w, v in items:
+        new = dict(states)
+        for sw, sv in states.items():
+            nw = sw + w
+            if nw <= cap:
+                nv = sv + v
+                if nv > new.get(nw, -1):
+                    new[nw] = nv
+        states = {}
+        best = -1
+        for sw in sorted(new):
+            sv = new[sw]
+            if sv > best:
+                states[sw] = sv
+                best = sv
+    return max(states.values())
+
+
 def solve_case(items, cap):
     takeable_w = 0
     takeable_v = 0
@@ -115,13 +141,10 @@ def solve_case(items, cap):
         return base + solve_dp_value(usable, cap, total_value)
     if best_method == 3:
         return base + solve_mitm(usable, cap)
-    # No bounded regime matched (outside the brief's guarantee): pick the
-    # cheapest method anyway so the program still answers exactly.
-    if cost_cap <= cost_val and cost_cap <= (1 << (n // 2)) * max(n, 1):
-        return base + solve_dp_capacity(usable, cap)
-    if cost_val <= (1 << (n // 2)) * max(n, 1):
-        return base + solve_dp_value(usable, cap, total_value)
-    return base + solve_mitm(usable, cap)
+    # No bounded regime matched (outside the brief's guarantee): stay exact
+    # without risking an astronomical dense table — the sparse DP over
+    # reachable weights is bounded by the instance, not by cap or value.
+    return base + solve_sparse(usable, cap)
 
 
 def solve_text(text):
